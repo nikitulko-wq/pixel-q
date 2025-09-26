@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Полноэкранный режим для мобильных устройств */
+@supports (height: 100dvh) {
+  .mobile-fullscreen {
+    height: 100dvh !important;
+  }
+}
+
+/* Дополнительные стили для iPhone */
+@media (max-width: 768px) {
+  body {
+    -webkit-text-size-adjust: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+  
+  canvas {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+}
