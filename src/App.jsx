@@ -1,5 +1,5 @@
 
-import React, { useEffect, useRef, useState } from 'react'
+import React, { useEffect, useRef, useState, useCallback } from 'react'
 import { Stage, Layer, Rect, Circle, Line, Group, Text, Image } from 'react-konva'
 import uzbekBackgroundImg from './uzbek-background.png'
 
@@ -98,6 +98,28 @@ export default function App(){
   }, [])
 
 
+  // Стабильный обработчик тапов
+  const handleCanvasTap = useCallback((e) => {
+    // Дебаунсинг: игнорируем события, происходящие слишком быстро друг за другом
+    const now = performance.now()
+    if(now - lastTapTime.current < 150) { // 150ms дебаунс для надежности
+      return
+    }
+    lastTapTime.current = now
+    
+    // Предотвращаем всплытие события
+    if(e) {
+      e.preventDefault()
+      e.stopPropagation()
+    }
+    
+    // Только прыжок во время игры
+    if(running && !paused && !showStartScreen) {
+      wantJump.current=true; 
+      holding.current=true 
+    }
+  }, [running, paused, showStartScreen])
+
   useEffect(()=>{
     const down=(e)=>{ 
       if(e.code==='Space'||e.code==='ArrowUp'){ 
@@ -120,40 +142,13 @@ export default function App(){
     }
     window.addEventListener('keydown', down); window.addEventListener('keyup', up)
     
-    const tapStart=(e)=>{ 
-      // Дебаунсинг: игнорируем события, происходящие слишком быстро друг за другом
-      const now = performance.now()
-      if(now - lastTapTime.current < 150) { // 150ms дебаунс для надежности
-        return
-      }
-      lastTapTime.current = now
-      
-      // Обрабатываем только если это клик по canvas во время игры или стартового экрана
-      if(!showStartScreen && !running) {
-        return
-      }
-      
-      // Предотвращаем всплытие события
-      if(e) {
-        e.preventDefault()
-        e.stopPropagation()
-      }
-      
-      if(showStartScreen) {
-        start()
-        return
-      }
-      if(running && !paused) {
-        wantJump.current=true; holding.current=true 
-      }
-    }
     const tapEnd=()=>{ holding.current=false }
     
-    if(stageRef.current && (showStartScreen || running)) {
+    if(stageRef.current) {
       const stageNode = stageRef.current.getStage()
       const container = stageNode.container()
-      container.addEventListener('mousedown', tapStart)
-      container.addEventListener('touchstart', tapStart, {passive:false})
+      container.addEventListener('mousedown', handleCanvasTap)
+      container.addEventListener('touchstart', handleCanvasTap, {passive:false})
     }
     window.addEventListener('mouseup', tapEnd)
     window.addEventListener('touchend', tapEnd)
@@ -164,11 +159,11 @@ export default function App(){
       if(stageRef.current) {
         const stageNode = stageRef.current.getStage()
         const container = stageNode.container()
-        container.removeEventListener('mousedown', tapStart)
-        container.removeEventListener('touchstart', tapStart)
+        container.removeEventListener('mousedown', handleCanvasTap)
+        container.removeEventListener('touchstart', handleCanvasTap)
       }
     }
-  },[showStartScreen, running, paused])
+  },[showStartScreen, running, paused, handleCanvasTap])
 
   useEffect(()=>{
     let raf, last = performance.now()
@@ -1239,7 +1234,16 @@ export default function App(){
             </Layer>
           </Stage>
           {showStartScreen && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-black/80 p-4 text-center">
+            <div 
+              className="absolute inset-0 flex flex-col items-center justify-center gap-6 bg-black/80 p-4 text-center cursor-pointer"
+              style={{ pointerEvents: showStartScreen ? 'auto' : 'none' }}
+              onClick={(e) => {
+                if (!showStartScreen) return // Дополнительная защита
+                e.preventDefault()
+                e.stopPropagation()
+                start()
+              }}
+            >
               <div className="text-4xl font-bold text-white mb-4">Pixel Courier</div>
               <div className="text-white text-lg mb-8">Собери {WIN_SCORE} фруктов чтобы победить!</div>
               <div className="text-2xl font-bold text-yellow-400 animate-pulse">TAP TO START</div>
